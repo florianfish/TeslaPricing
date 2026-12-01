@@ -7862,7 +7862,7 @@
       "postalCode": "91250",
       "latitude": 48.630851,
       "longitude": 2.494625,
-      "status": "CONSTRUCTION",
+      "status": "OPEN",
       "stallCount": 7,
       "powerKw": 250,
       "stallsBreakdown": {
@@ -23079,8 +23079,18 @@
       "changePercentage": -5.2
     }
   ],
-  "lastSyncTime": "2026-11-28T11:24:17.918Z",
+  "lastSyncTime": "2026-12-01T20:30:22.209Z",
   "stationEvents": [
+    {
+      "date": "2026-12-01",
+      "type": "STATUS",
+      "superchargerId": "9886",
+      "superchargerName": "Saint-Germain-les-Corbeil, France",
+      "city": "Saint-Germain-lès-Corbeil",
+      "region": "Île-de-France",
+      "from": "CONSTRUCTION",
+      "to": "OPEN"
+    },
     {
       "date": "2026-11-28",
       "type": "STATUS",
