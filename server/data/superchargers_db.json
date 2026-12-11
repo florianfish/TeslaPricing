@@ -12123,7 +12123,7 @@
       "latitude": 47.94887,
       "longitude": 1.868299,
       "status": "OPEN",
-      "stallCount": 8,
+      "stallCount": 6,
       "powerKw": 150,
       "stallsBreakdown": {
         "v2": 8,
@@ -23079,7 +23079,7 @@
       "changePercentage": -5.2
     }
   ],
-  "lastSyncTime": "2026-12-09T15:58:41.418Z",
+  "lastSyncTime": "2026-12-11T19:03:14.949Z",
   "stationEvents": [
     {
       "date": "2026-12-09",
