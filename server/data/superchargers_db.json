@@ -9836,7 +9836,7 @@
       "longitude": 2.350984,
       "status": "OPEN",
       "stallCount": 6,
-      "powerKw": 125,
+      "powerKw": 150,
       "stallsBreakdown": {
         "v2": 6,
         "v3": 0,
@@ -10044,7 +10044,7 @@
       "longitude": 5.949647,
       "status": "OPEN",
       "stallCount": 4,
-      "powerKw": 125,
+      "powerKw": 150,
       "stallsBreakdown": {
         "v2": 4,
         "v3": 0,
@@ -10304,7 +10304,7 @@
       "longitude": 5.45643,
       "status": "OPEN",
       "stallCount": 4,
-      "powerKw": 130,
+      "powerKw": 150,
       "stallsBreakdown": {
         "v2": 4,
         "v3": 0,
@@ -23079,7 +23079,7 @@
       "changePercentage": -5.2
     }
   ],
-  "lastSyncTime": "2026-12-11T19:03:14.949Z",
+  "lastSyncTime": "2026-12-14T18:37:02.786Z",
   "stationEvents": [
     {
       "date": "2026-12-09",
