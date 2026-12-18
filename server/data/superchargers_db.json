@@ -6146,7 +6146,7 @@
       "postalCode": "88100",
       "latitude": 48.293374,
       "longitude": 6.935576,
-      "status": "CONSTRUCTION",
+      "status": "OPEN",
       "stallCount": 8,
       "powerKw": 500,
       "stallsBreakdown": {
@@ -23079,8 +23079,18 @@
       "changePercentage": -5.2
     }
   ],
-  "lastSyncTime": "2026-12-16T13:58:55.152Z",
+  "lastSyncTime": "2026-12-18T09:12:26.248Z",
   "stationEvents": [
+    {
+      "date": "2026-12-18",
+      "type": "STATUS",
+      "superchargerId": "11956",
+      "superchargerName": "Saint-Dié-des-Vosges, France - Rue Marcel Mauss",
+      "city": "Saint-Dié-des-Vosges",
+      "region": "Grand Est",
+      "from": "CONSTRUCTION",
+      "to": "OPEN"
+    },
     {
       "date": "2026-12-15",
       "type": "STATUS",
