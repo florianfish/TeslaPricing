@@ -17,7 +17,13 @@ export interface FindUsResult {
   status: number;
   data?: Record<string, unknown>;
   detail: string;
+  // Bright Data bride la zone (« auto-throttled due to low success rate ») : il faut ralentir tout le relevé
+  throttled?: boolean;
 }
+
+// Message de Bright Data quand le taux de réussite de la zone s'effondre (20/12/2026 : ≈ 13 % de réussite,
+// zone limitée à 10 requêtes / min). Le retenter vite aggrave le bridage.
+const THROTTLED = /auto-throttled/i;
 
 export const FINDUS_FIELDS = ['effectivePricebooks', 'publicStallCount', 'maxPowerKw', 'openToNonTeslas'];
 
@@ -44,6 +50,7 @@ export async function fetchFindUs(id: string, config: BrightDataConfig): Promise
   }
 
   const text = await res.text();
+  if (THROTTLED.test(text)) return { status: 429, throttled: true, detail: `bridé par Bright Data : ${clean(text)}` };
   if (!res.ok) {
     // Erreur de Bright Data lui-même : 4xx = configuration (zone inconnue, clé refusée, crédit épuisé…),
     // 5xx = panne passagère
@@ -76,15 +83,45 @@ export async function fetchFindUs(id: string, config: BrightDataConfig): Promise
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+// Cadence commune à toutes les files du relevé : au plus une requête Bright Data tous les `intervalMs`.
+// Sans limite au départ ; slowDown() l'impose quand Bright Data bride la zone.
+export class RequestPacer {
+  private nextAt = 0;
+  constructor(public intervalMs = 0) {}
+
+  async wait(): Promise<void> {
+    const now = Date.now();
+    const at = Math.max(now, this.nextAt);
+    this.nextAt = at + this.intervalMs;
+    if (at > now) await sleep(at - now);
+  }
+
+  // Vrai si la cadence vient d'être ralentie (pour ne l'annoncer qu'une fois)
+  slowDown(intervalMs: number): boolean {
+    if (intervalMs <= this.intervalMs) return false;
+    // La requête suivante attend déjà le nouvel intervalle : la zone vient d'être bridée
+    this.nextAt = Math.max(this.nextAt, Date.now()) + intervalMs - this.intervalMs;
+    this.intervalMs = intervalMs;
+    return true;
+  }
+}
+
 // Interroger une station : identifiants dans l'ordre (locationId puis slug), en retentant le même
 // identifiant après une pause quand Tesla limite (429) ou bloque (403, captcha), ou après un raté
-// passager (503 : réponse vide, Bright Data 5xx, délai dépassé ; pause plus courte).
+// passager (503 : réponse vide, Bright Data 5xx, délai dépassé ; pause plus courte). Quand Bright Data bride
+// la zone, onThrottle() permet au relevé de ralentir sa cadence commune (pacer) : pas de pause en plus.
 const RETRYABLE = new Set([429, 403, 503]);
 
 export async function fetchStation(
   candidates: string[],
   config: BrightDataConfig,
-  options: { retries?: number; retryPauseMs?: number; onAttempt?: (candidate: string, r: FindUsResult, attempt: number) => void } = {}
+  options: {
+    retries?: number;
+    retryPauseMs?: number;
+    pacer?: RequestPacer;
+    onThrottle?: () => void;
+    onAttempt?: (candidate: string, r: FindUsResult, attempt: number) => void;
+  } = {}
 ): Promise<FindUsResult & { candidate?: string; requests: number }> {
   const retries = options.retries ?? 2;
   const pause = options.retryPauseMs ?? 20000;
@@ -93,10 +130,12 @@ export async function fetchStation(
 
   for (const candidate of candidates) {
     for (let attempt = 0; attempt <= retries; attempt++) {
-      if (attempt > 0) await sleep((last.status === 503 ? Math.min(pause, 5000) : pause) * attempt);
+      if (attempt > 0 && !last.throttled) await sleep((last.status === 503 ? Math.min(pause, 5000) : pause) * attempt);
+      await options.pacer?.wait();
       requests++;
       last = await fetchFindUs(candidate, config);
       options.onAttempt?.(candidate, last, attempt);
+      if (last.throttled) options.onThrottle?.();
       if (!RETRYABLE.has(last.status)) break;
     }
     if (last.status === 200) return { ...last, candidate, requests };

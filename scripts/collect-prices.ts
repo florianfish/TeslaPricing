@@ -8,12 +8,12 @@
 // 4. Les stations dont le tarif change sont envoyées sur Telegram.
 //
 // Variables : TESLAPRICING_URL, IMPORT_KEY, BRIGHTDATA_API_TOKEN (obligatoires) ; BRIGHTDATA_ZONE
-// (web_unlocker1), BRIGHTDATA_COUNTRY (fr), DELAY_SEC (5), LIMIT (toutes), DRY_RUN (1 = ni import ni
-// Telegram), TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, PUBLIC_URL.
+// (web_unlocker1), BRIGHTDATA_COUNTRY (fr), DELAY_SEC (5), THROTTLED_PER_MIN (8), LIMIT (toutes), DRY_RUN
+// (1 = ni import ni Telegram), TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, PUBLIC_URL.
 
 import 'dotenv/config';
 import fs from 'fs';
-import { fetchStation, type BrightDataConfig } from './lib/brightdata.js';
+import { fetchStation, RequestPacer, type BrightDataConfig } from './lib/brightdata.js';
 import { parseTeslaData, pricingChanged, gridChanged } from './lib/tesla-pricing.js';
 import { priceLevels } from '../src/pricebooks.js';
 import { notifyPriceCollection, type PriceChange, type PriceCollectionReport } from './lib/telegram.js';
@@ -34,6 +34,9 @@ const CONCURRENCY = Math.min(8, Math.max(1, Math.round(Number(env('CONCURRENCY',
 // Durée maximale du relevé : au-delà, plus de nouvelle station, et ce qui est relevé est importé
 // (sinon GitHub coupe le job et tout est perdu, comme le 22/11/2026 à la station 209/292)
 const MAX_MINUTES = Number(env('MAX_MINUTES', '200')) || 200;
+// Cadence de toutes les files réunies une fois la zone bridée par Bright Data, qui demande de descendre
+// à 10 requêtes / min : on reste en dessous
+const THROTTLED_PER_MIN = Math.min(10, Math.max(1, Number(env('THROTTLED_PER_MIN', '8')) || 8));
 
 const brightData: BrightDataConfig = {
   token: env('BRIGHTDATA_API_TOKEN'),
@@ -83,6 +86,13 @@ async function main(): Promise<number> {
   let multiLevel = 0; // stations dont la grille Tesla compte plus de deux prix
   let requests = 0;
   let abortReason: string | null = null;
+  const pacer = new RequestPacer();
+  let throttledAt: string | null = null;
+  const onThrottle = () => {
+    if (!pacer.slowDown(60_000 / THROTTLED_PER_MIN)) return;
+    throttledAt = `${done}/${stations.length}`;
+    console.log(`⚠️ Bright Data bride la zone (taux de réussite trop bas) : ${THROTTLED_PER_MIN} requêtes / min au plus pour la suite.`);
+  };
 
   const deadline = Date.now() + MAX_MINUTES * 60_000;
   let next = 0;
@@ -112,6 +122,8 @@ async function main(): Promise<number> {
     const name = station?.name || id;
 
     const r = await fetchStation([locationId, slug].filter((v, k, a) => v && a.indexOf(v) === k), brightData, {
+      pacer,
+      onThrottle,
       onAttempt: (candidate, res, attempt) =>
         console.log(`[${i + 1}/${stations.length}] ${name} [${candidate}]${attempt ? ` (essai ${attempt + 1})` : ''} → ${res.detail}`),
     });
@@ -175,7 +187,8 @@ async function main(): Promise<number> {
     }
   }
 
-  const report: PriceCollectionReport = { stations: stations.length, collected, changes, failed, abortReason, importError, multiLevel };
+  const throttled = throttledAt && `${THROTTLED_PER_MIN} requêtes / min à partir de la station ${throttledAt}`;
+  const report: PriceCollectionReport = { stations: stations.length, collected, changes, failed, abortReason, importError, multiLevel, throttled };
 
   writeSummary(
     [
@@ -184,6 +197,7 @@ async function main(): Promise<number> {
       `**${collected}/${stations.length} stations relevées**, ${changes.length} tarif(s) modifié(s), ${requests} requête(s) Bright Data.`,
       `${multiLevel} station(s) avec plus de deux prix dans la journée (grille Tesla).`,
       importCounts && `Import dans l'add-on : ${importCounts}.`,
+      throttled && `⚠️ Zone bridée par Bright Data (taux de réussite trop bas) : ${throttled}.`,
       importError && `⚠️ Import en échec : ${importError}`,
       abortReason && `⛔ Relevé interrompu : ${abortReason}`,
       '',
