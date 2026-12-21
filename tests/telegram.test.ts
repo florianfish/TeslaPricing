@@ -295,9 +295,11 @@ describe('Relevé des tarifs : message Telegram', () => {
         changes: [lexy, ferin],
         failed: [{ name: 'Cholet, France', detail: 'Tesla HTTP 429' }, { name: 'Alès, France', detail: 'bloqué' }],
         importError: 'HTTP 401',
+        throttled: '8 requêtes / min à partir de la station 130/292',
       },
       { date: '22 novembre 2026' }
     );
+    expect(msg).toContain('🐢 Bright Data a bridé le relevé (taux de réussite trop bas) : 8 requêtes / min à partir de la station 130/292');
     expect(msg).toContain('📅 22 novembre 2026 · 290/292 stations relevées · 2 tarifs modifiés');
     expect(msg).toContain('⚠️ 2 stations non relevées : Cholet, Alès');
     expect(msg).toContain("⚠️ Envoi à l'add-on en échec : HTTP 401");
@@ -308,6 +310,7 @@ describe('Relevé des tarifs : message Telegram', () => {
     const quiet = formatPriceCollectionMessage({ stations: 10, collected: 10, changes: [] }, { date: 'x' });
     expect(quiet).toHaveLength(1);
     expect(quiet[0]).toContain('aucun changement');
+    expect(quiet[0]).not.toContain('bridé');
 
     const many = Array.from({ length: 40 }, (_, i) => ({ ...lexy, id: String(i), name: `Station ${String(i).padStart(2, '0')}` }));
     const chunks = formatPriceCollectionMessage({ stations: 40, collected: 40, changes: many }, { date: 'x', maxChunkLength: 1500 });

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { fetchFindUs, fetchStation, findUsUrl } from '../scripts/lib/brightdata';
+import { fetchFindUs, fetchStation, findUsUrl, RequestPacer } from '../scripts/lib/brightdata';
 
 const config = { token: 'jeton', zone: 'web_unlocker1', country: 'fr' };
 const originalFetch = globalThis.fetch;
@@ -62,6 +62,14 @@ describe('fetchFindUs', () => {
     }
   });
 
+  it('reconnaît le bridage de la zone par Bright Data (taux de réussite trop bas)', async () => {
+    const message = 'The request was auto-throttled due to low success rate. Please decrease your request rate to 10/min.';
+    for (const response of [reply(message), reply(message, 429)]) {
+      globalThis.fetch = vi.fn().mockResolvedValue(response);
+      expect(await fetchFindUs('1', config)).toMatchObject({ status: 429, throttled: true });
+    }
+  });
+
   it('remonte le message d’erreur de Bright Data', async () => {
     globalThis.fetch = vi.fn().mockResolvedValue(reply('zone "web_unlocker1" not found', 400));
     expect((await fetchFindUs('1', config)).detail).toBe('Bright Data HTTP 400 : zone "web_unlocker1" not found');
@@ -115,5 +123,47 @@ describe('fetchStation', () => {
 
     globalThis.fetch = vi.fn().mockImplementation(async () => reply('zone inconnue', 400));
     expect(await fetchStation(['1', 'slug'], config, { retryPauseMs: 0 })).toMatchObject({ status: 0, requests: 1 });
+  });
+
+  it('signale le bridage de Bright Data et le retente sans pause en plus, au rythme du pacer', async () => {
+    const throttled = 'The request was auto-throttled due to low success rate. Please decrease your request rate to 10/min.';
+    globalThis.fetch = vi.fn().mockResolvedValueOnce(reply(throttled)).mockResolvedValueOnce(reply(findUsBody));
+    const pacer = new RequestPacer();
+    const onThrottle = vi.fn(() => pacer.slowDown(1));
+    const started = Date.now();
+
+    // Pause de 60 s après un 429 de Tesla : elle ne doit pas s'appliquer au bridage de Bright Data
+    const r = await fetchStation(['417068'], config, { retryPauseMs: 60_000, pacer, onThrottle });
+    expect(r).toMatchObject({ status: 200, requests: 2 });
+    expect(onThrottle).toHaveBeenCalledTimes(1);
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+});
+
+describe('RequestPacer', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('ne limite rien tant que la cadence n’est pas ralentie', async () => {
+    const pacer = new RequestPacer();
+    const started = Date.now();
+    await Promise.all([pacer.wait(), pacer.wait(), pacer.wait()]);
+    expect(Date.now() - started).toBeLessThan(100);
+  });
+
+  it('espace les requêtes de toutes les files une fois ralenti, et ne s’annonce qu’une fois', async () => {
+    vi.useFakeTimers();
+    const pacer = new RequestPacer();
+    expect(pacer.slowDown(7500)).toBe(true);
+    expect(pacer.slowDown(7500)).toBe(false);
+    expect(pacer.slowDown(1000)).toBe(false);
+
+    const times: number[] = [];
+    const t0 = Date.now();
+    const lanes = [0, 1, 2].map(() => pacer.wait().then(() => times.push(Date.now() - t0)));
+    await vi.advanceTimersByTimeAsync(30_000);
+    await Promise.all(lanes);
+    expect(times.sort((a, b) => a - b)).toEqual([7500, 15000, 22500]);
   });
 });

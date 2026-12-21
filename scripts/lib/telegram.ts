@@ -235,6 +235,7 @@ export interface PriceCollectionReport {
   multiLevel?: number;           // stations dont la grille Tesla compte plus de deux prix
   abortReason?: string | null;   // relevé interrompu
   importError?: string | null;   // envoi à l'add-on en échec
+  throttled?: string | null;     // zone bridée par Bright Data (taux de réussite trop bas) : cause du ralentissement
 }
 
 const euro = (n: number) => n.toFixed(2).replace('.', ',');
@@ -287,6 +288,7 @@ export function formatPriceCollectionMessage(
     `📅 ${dateStr} · ${report.collected}/${report.stations} stations relevées · ${n ? `${n} tarif${n > 1 ? 's' : ''} modifié${n > 1 ? 's' : ''}` : 'aucun changement'}`,
   ];
   if (report.abortReason) headerLines.push(`⛔ Relevé interrompu : ${escapeHtml(report.abortReason)}`);
+  if (report.throttled) headerLines.push(`🐢 Bright Data a bridé le relevé (taux de réussite trop bas) : ${escapeHtml(report.throttled)}`);
   if (report.importError) headerLines.push(`⚠️ Envoi à l'add-on en échec : ${escapeHtml(report.importError)} — tarifs non enregistrés`);
   const failed = report.failed || [];
   if (failed.length) {
