@@ -1,6 +1,6 @@
 # Changelog
 
-## À venir
+## 3.1.0
 
 - Appli Android : elle ne se fermait plus aussitôt ouverte. Elle démarre désormais normalement et affiche le site.
 - L'encart de l'offre de parrainage, une fois fermé, ne réapparaît plus pendant 15 jours.
