@@ -11,7 +11,7 @@
       "postalCode": "49240",
       "latitude": 47.518148,
       "longitude": -0.606939,
-      "status": "CONSTRUCTION",
+      "status": "OPEN",
       "stallCount": 16,
       "powerKw": 500,
       "stallsBreakdown": {
@@ -23079,8 +23079,18 @@
       "changePercentage": -5.2
     }
   ],
-  "lastSyncTime": "2026-12-22T09:52:14.138Z",
+  "lastSyncTime": "2026-12-23T09:37:04.614Z",
   "stationEvents": [
+    {
+      "date": "2026-12-23",
+      "type": "STATUS",
+      "superchargerId": "10340",
+      "superchargerName": "Avrillé, France",
+      "city": "Avrillé",
+      "region": "Pays de la Loire",
+      "from": "CONSTRUCTION",
+      "to": "OPEN"
+    },
     {
       "date": "2026-12-18",
       "type": "STATUS",
